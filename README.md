@@ -36,7 +36,22 @@ pip install -r requirements.txt
 streamlit run ui/streamlit_app.py
 ```
 
-Phase 1 shows the model selectors. Claude models are live. Other providers appear as `[placeholder - not active]` and fall back to Claude with a warning.
+Pick a TPA and client, the two models and the tolerance in the sidebar, then press **Start reconciliation run**. The run pauses in the **Review** tab (enter a reviewer name first). Approve, or send chosen claims back with feedback, and the **Report** tab shows the report and 5 downloads. Claude models are live. Other providers appear as `[placeholder - not active]` and fall back to Claude with a warning.
+
+## 4. Live run result (TPA01/CL100, Haiku)
+
+Run `run_20261225_210722_cc2c4aba`, both agents on `claude-haiku-5-5`, tolerance $5.00, measured at the review pause (before any human edit):
+
+| Measure | Result |
+|---|---|
+| Claims and exceptions | 353 claims, 43 exceptions |
+| Accuracy against ground truth | 43 of 43 (100.0%) |
+| Fallbacks (rule engine used) | 0 |
+| Flagged for attention | 0 |
+| Run time (investigation) | 55 s, 4 in parallel |
+| Approximate token cost | not recorded (the app does not track token usage) |
+
+Approved by GG with no edits. The run is COMPLETED: the report has the 8 sections in order, the narrative came from the LLM with 0 fallbacks, and all 5 files are written to `outputs/TPA01_CL100_20261225_210722/`.
 
 ## Decisions
 
