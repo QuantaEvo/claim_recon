@@ -7,9 +7,10 @@ Spec: `.claude/specs/recon_spec_v2.md` (section numbers below refer to it). This
 **Phase 1 is complete (audited 2026-12-25).** The database is seeded (1,000 ITD claims, 20,157 transactions), all 10 seed checks return OK, the read-only role has no write privileges, the generator reproduces its files exactly, and the UI loads without errors.
 
 - [x] Phase 1: database, seed data, model selection UI
-- [ ] Phase 2: configuration, skills, database access, LLM factory
-  - Notes (in progress, 2026-12-25): code and tests written. pytest: 42 passed, 1 failed (`test_hitl_columns_and_review_log_exist`) until `sql/06_hitl_migration.sql` is run in pgAdmin. Added `pytest.ini` (testpaths = tests) so pytest does not collect from `venv/`.
-- [ ] Phase 3: reconciliation, evidence queries, rule engine (no LLM)
+- [x] Phase 2: configuration, skills, database access, LLM factory
+  - Notes (2026-12-25): pytest 43 passed after `sql/06_hitl_migration.sql` was run in pgAdmin. Added `pytest.ini` (testpaths = tests) so pytest does not collect from `venv/`. Logging setup has no test; smoke-checked only.
+- [x] Phase 3: reconciliation, evidence queries, rule engine (no LLM)
+  - Notes (2026-12-25): pytest 94 passed. TPA01/CL100 = 353 claims, 43 exceptions. All 120 planted exceptions match ground truth; all six scopes match status and variance. Decisions: the reconciliation query raises `run_readonly_query`'s row cap to 10000 (only that query; the 100-row cap stays for the tools); reconciliation_result.csv carries the rule-engine error_type and remark for exceptions until review rewrites it; `agents/__init__.py` and `tools/__init__.py` added.
 - [ ] Phase 4: Investigation and Reporting Agents
 - [ ] Phase 5: graph, human review, run manager
 - [ ] Phase 6: Streamlit
