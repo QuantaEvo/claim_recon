@@ -1,4 +1,4 @@
-# Insurance Claim Reconciliation (Prototype)
+# Insurance Claim Reconciliation
 
 Reconciles TPA claim summaries (`claim_itd_summary`) against transaction ledgers (`claim_transactions`), investigates exceptions with Claude, pauses for BSA review, and writes audit reports. Full design: `.claude/specs/`. Build plan: `.claude/plans/`.
 
