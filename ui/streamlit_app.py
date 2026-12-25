@@ -1,7 +1,7 @@
-"""Streamlit front end. Phase 1 scope: run setup and model selection only.
+"""Streamlit shell (spec 11). The Run, Review and Report tabs live in ui/*_tab.py.
 
-Only Claude models run. Other providers show in the dropdowns as placeholders and fall back
-to the Claude default with a warning. The pipeline and HITL tabs are added in later phases.
+The UI imports run_manager (for runs and data) and the model catalog (for the selectors). It does not
+import the agents or the graph. Only Claude models run. Other providers show as placeholders.
 """
 from __future__ import annotations
 
@@ -12,9 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import app.settings  # noqa: E402,F401  (must load before any langgraph or langchain import)
 import streamlit as st  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
+from app import run_manager  # noqa: E402
 from app.model_catalog import (  # noqa: E402
     default_for,
     load_catalog,
@@ -22,6 +24,8 @@ from app.model_catalog import (  # noqa: E402
     option_label,
     resolve_selection,
 )
+from ui import report_tab, review_tab, run_tab  # noqa: E402
+from ui.display import escape_dollars  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
@@ -33,6 +37,12 @@ ROLES = [
     ("investigation", "Investigation Agent model"),
     ("reporting", "Reporting Agent model"),
 ]
+
+run_id = st.query_params.get("run_id") or None
+runs = run_manager.list_runs()
+run_row = next((r for r in runs if r["run_id"] == run_id), None)
+view = run_manager.get_run_view(run_id) if run_id else None
+running = view is not None and view["phase"] == "RUNNING"
 
 with st.sidebar:
     st.header("Run setup")
@@ -56,10 +66,20 @@ with st.sidebar:
         )
         resolved, warning = resolve_selection(cfg, role, options[idx])
         if warning:
-            st.warning(warning)
+            st.warning(escape_dollars(warning))
         chosen[role] = resolved
 
-    st.subheader("Tolerance")
+    st.subheader("Scope and tolerance")
+    scopes = run_manager.list_scopes()
+    if scopes:
+        labels = [f"{s['tpa_code']} / {s['client_code']}" for s in scopes]
+        default_idx = next((i for i, s in enumerate(scopes)
+                            if (s["tpa_code"], s["client_code"]) == ("TPA01", "CL100")), 0)
+        scope_idx = st.selectbox("TPA and client", options=range(len(scopes)), index=default_idx,
+                                 format_func=lambda i: labels[i], key="scope")
+    else:
+        scope_idx = None
+        st.warning("No claims found in claim_itd_summary.")
     tolerance = st.number_input(
         "Variance tolerance ($)",
         min_value=0.0,
@@ -68,14 +88,38 @@ with st.sidebar:
         step=0.5,
     )
 
-    st.button("Start reconciliation run", type="primary", width="stretch", disabled=True,
-              help="Enabled in Phase 4 (LangGraph pipeline).")
+    if runs:
+        ids = [r["run_id"] for r in runs]
+        labels_by_id = {r["run_id"]: f"{r['run_id']} · {r['tpa_code']}/{r['client_code']} · {r['status']}"
+                        for r in runs}
+        pick = st.selectbox(
+            "Past runs",
+            options=ids,
+            index=ids.index(run_id) if run_id in ids else None,
+            format_func=lambda i: labels_by_id[i],
+            placeholder="Pick a past run",
+            key="past_run",
+        )
+        if pick and pick != run_id:
+            st.query_params["run_id"] = pick
+            st.rerun()
+
+    if st.button("Start reconciliation run", type="primary", width="stretch",
+                 disabled=running or scope_idx is None):
+        scope = scopes[scope_idx]
+        try:
+            new_id = run_manager.start_run(scope["tpa_code"], scope["client_code"], float(tolerance), chosen)
+        except ValueError as exc:
+            st.error(escape_dollars(str(exc)))
+        else:
+            st.query_params["run_id"] = new_id
+            st.rerun()
 
 st.title("Insurance Claim Reconciliation")
-st.info("Phase 1: model selection is ready. Scope selectors, the live pipeline and HITL review "
-        "are added in later phases.")
-
-col1, col2, col3 = st.columns(3)
-col1.metric("Investigation model", chosen["investigation"]["model_name"])
-col2.metric("Reporting model", chosen["reporting"]["model_name"])
-col3.metric("Tolerance ($)", f"{tolerance:.2f}")
+tab_run, tab_review, tab_report = st.tabs(["Run", "Review", "Report"])
+with tab_run:
+    run_tab.render(run_id, view, run_row, chosen, float(tolerance))
+with tab_review:
+    review_tab.render(run_id, view)
+with tab_report:
+    report_tab.render(run_id, view)
