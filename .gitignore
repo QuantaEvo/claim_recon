@@ -1,0 +1,24 @@
+# Virtual environment
+venv/
+.venv/
+
+# Secrets
+.env
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated run artifacts (keep the folder placeholder)
+outputs/*
+!outputs/.gitkeep
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

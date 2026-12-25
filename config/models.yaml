@@ -1,0 +1,61 @@
+# Model registry. Only providers with `enabled: true` AND a filled-in key in .env are usable.
+# Claude is the only active provider. Other providers are placeholders: they appear in the
+# Streamlit dropdowns marked "[placeholder]" and cannot run until you enable them here.
+
+defaults:
+  investigation:
+    provider: anthropic
+    model_name: claude-haiku-5-5
+    temperature: 0.0
+    max_tokens: 8000
+  reporting:
+    provider: anthropic
+    model_name: claude-haiku-5-5
+    temperature: 0.2
+    max_tokens: 8000
+
+providers:
+  anthropic:
+    enabled: true
+    env_key: ANTHROPIC_API_KEY
+    models:
+      - id: claude-haiku-5-5
+        label: "Claude Haiku 5.5 (cheapest, default)"
+        allow_temperature: false   # Claude 5-family rejects non-default temperature
+      - id: claude-sonnet-5-6
+        label: "Claude Sonnet 5.6 (better quality, higher cost)"
+        allow_temperature: false
+
+  openai:                          # placeholder
+    enabled: false
+    env_key: OPENAI_API_KEY
+    models:
+      - id: gpt-6-luna
+        label: "OpenAI GPT-6 Luna (low cost)"
+        allow_temperature: false
+      - id: gpt-6.2-sol
+        label: "OpenAI GPT-6.2 Sol (mid cost)"
+        allow_temperature: false
+
+  google:                          # placeholder
+    enabled: false
+    env_key: GOOGLE_API_KEY
+    models:
+      - id: gemini-3.5-flash-lite
+        label: "Google Gemini 3.5 Flash-Lite"
+        allow_temperature: true
+      - id: gemini-3.8-flash
+        label: "Google Gemini 3.8 Flash"
+        allow_temperature: true
+
+  ollama:                          # placeholder (local)
+    enabled: false
+    env_key: OLLAMA_BASE_URL
+    default_base_url: http://localhost:11434
+    models:
+      - id: qwen3.5:9b
+        label: "Ollama Qwen 3.5 9B (local)"
+        allow_temperature: true
+      - id: qwen2.5-coder:7b
+        label: "Ollama Qwen 2.5 Coder 7B (local)"
+        allow_temperature: true

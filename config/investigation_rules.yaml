@@ -1,0 +1,48 @@
+# Deterministic rules, in priority order. The matching SQL lives in
+# tools/sql_investigation_tools.py (no SQL in this file).
+# expected_variance = ITD net incurred minus posted transaction total.
+
+fx_drift_max: 45.00
+
+rules:
+  - rule_id: RULE_001
+    target_error_type: ERR_ORPHAN_TXN
+    priority: 1
+    tool: check_orphan
+    detection_logic: "No ITD row exists for the claim and posted transactions exist. Expected variance is minus the transaction total."
+
+  - rule_id: RULE_002
+    target_error_type: ERR_MANUAL_ADJ
+    priority: 2
+    tool: check_manual_adjustment
+    detection_logic: "An adjustment is applied_in_itd and not applied_in_txn. Expected variance is plus the adjustment amount."
+
+  - rule_id: RULE_003
+    target_error_type: ERR_MISSING_BATCH
+    priority: 3
+    tool: check_failed_batch
+    detection_logic: "This claim has FAILED_BATCH rows whose batch load_status is FAILED or PARTIAL. Expected variance is plus the failed rows' total."
+
+  - rule_id: RULE_004
+    target_error_type: ERR_DUP_TXN
+    priority: 4
+    tool: check_duplicates
+    detection_logic: "Identical posted rows (same date, type, amount and batch) with a count greater than 1. Expected variance is minus (count - 1) times the amount."
+
+  - rule_id: RULE_005
+    target_error_type: ERR_VOID_MISMATCH
+    priority: 5
+    tool: check_void_reversals
+    detection_logic: "A posted VOID_REVERSAL with amount greater than 0 while the sign convention is NEGATIVE_OFFSET. Expected variance is minus the void amount."
+
+  - rule_id: RULE_006
+    target_error_type: ERR_TIMING_CUTOFF
+    priority: 6
+    tool: check_late_transactions
+    detection_logic: "Posted rows loaded after the ITD snapshot. Expected variance is minus the late total."
+
+  - rule_id: RULE_007
+    target_error_type: ERR_ROUNDING_FX
+    priority: 7
+    tool: check_rounding_fx
+    detection_logic: "No other rule fires, the ITD currency differs from the TPA mapping currency, and absolute variance is at most fx_drift_max. Expected variance is not checked."

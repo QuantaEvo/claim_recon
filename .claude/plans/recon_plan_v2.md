@@ -1,0 +1,80 @@
+# Build Plan v2 (Phases 2 to 7)
+
+Spec: `.claude/specs/recon_spec_v2.md` (section numbers below refer to it). This replaces the remaining phases in `recon_project_initialize.md`.
+
+## Status
+
+**Phase 1 is complete (audited 2026-12-25).** The database is seeded (1,000 ITD claims, 20,157 transactions), all 10 seed checks return OK, the read-only role has no write privileges, the generator reproduces its files exactly, and the UI loads without errors.
+
+- [x] Phase 1: database, seed data, model selection UI
+- [ ] Phase 2: configuration, skills, database access, LLM factory
+  - Notes (in progress, 2026-12-25): code and tests written. pytest: 42 passed, 1 failed (`test_hitl_columns_and_review_log_exist`) until `sql/06_hitl_migration.sql` is run in pgAdmin. Added `pytest.ini` (testpaths = tests) so pytest does not collect from `venv/`.
+- [ ] Phase 3: reconciliation, evidence queries, rule engine (no LLM)
+- [ ] Phase 4: Investigation and Reporting Agents
+- [ ] Phase 5: graph, human review, run manager
+- [ ] Phase 6: Streamlit
+- [ ] Phase 7: live run and documentation
+
+## Working rules
+
+1. One phase per session. Read the spec sections listed for it, then the existing files you will change.
+2. Do not edit `sql/01`-`05`, the generator or the seed data.
+3. Never print or commit `.env`. Tests make no paid LLM calls.
+4. Run Python as `venv\Scripts\python`.
+5. A phase is done when its tests **and** all earlier tests pass. Never weaken a test to make it pass.
+6. If the spec looks wrong or a library behaves differently, stop and report it. Do not design around it.
+7. When done, tick the phase above and add a short "Notes" line under it.
+
+## Phase 2: configuration, skills, database access, LLM factory
+Spec: 2, 3, 4, 8.1 (YAML), 12, Appendix A
+
+- `requirements.txt`: remove `sqlalchemy` and `tenacity`, add `jinja2`.
+- `config/models.yaml`: `max_tokens: 8000` for both roles.
+- `.env.example`: add `INVESTIGATION_MAX_CONCURRENCY=4`. The app defaults to 4 if it is missing from `.env`.
+- `config/error_types.yaml`, `config/investigation_rules.yaml`, three `SKILL.md` files, `outputs/.gitkeep`.
+- `app/settings.py`, `app/db.py`, `app/skill_loader.py`, `app/logging_setup.py`.
+- `app/llm_factory.py`: `get_llm(role, provider, model_name)` built on `app/model_catalog.py`. Omit `temperature` unless allowed; `max_retries=3`; a clear error for an inactive provider or missing key; import provider packages only inside their branch.
+- `tests/__init__.py`, `tests/conftest.py` (first line: `import app.settings`).
+- `sql/06_hitl_migration.sql`. **Stop and ask the user to run it in pgAdmin.**
+
+Tests: `test_config.py`, `test_skill_loader.py`, `test_llm_factory.py` (Claude gets no temperature, missing key raises, provider change without a matching model raises), `test_db.py` (both pools connect, read-only write is refused, new columns exist).
+
+## Phase 3: reconciliation, evidence queries, rule engine
+Spec: 2, 3, 4, 5, 7, 8.1, 8.2 (remark layout)
+
+- `app/state.py`, `agents/artifacts.py` (both CSV writers), `agents/reconciliation_agent.py`, `tools/sql_investigation_tools.py`, `agents/rule_engine.py`.
+- `classify(claim)` returns the code, evidence, IDs, tables, expected variance and texts for the fixed remark.
+
+Tests: `test_reconciliation_agent.py` (353 and 43; empty fields on reconciled rows; column order; every claim matches ground truth across all six scopes), `test_sql_guardrails.py`, `test_rule_engine.py` (all 120 exceptions match; expected variance equals actual for rules 1-6).
+
+## Phase 4: Investigation and Reporting Agents
+Spec: 2, 5, 8, 10, 12
+
+- `agents/investigation_agent.py`, `agents/reporting_agent.py`, `templates/report.md.j2`, `templates/report.html.j2`.
+- `scripts/live_smoke_test.py`: investigates one claim per error code with the real model and prints expected against actual. It is not part of `pytest`. **Ask the user before running it: it uses their API key.**
+
+Tests: `test_investigation_agent.py` (peak concurrency is 4 or less; order kept; a failure or timeout affects one claim; a 401 stops further LLM calls; each attention flag; identical remark layout for both sources), `test_reporting_agent.py` (8 sections in order, zero-exception report, HTML escaping, invented figure triggers fallback, LLM failure triggers fallback).
+
+## Phase 5: graph, human review, run manager
+Spec: 2, 4, 5, 6, 7, 8.3, 9, 10, 12
+
+- `agents/supervisor_agent.py`, `app/graph.py` (`build_graph(checkpointer, deps)` so tests can inject fakes), `app/run_manager.py`.
+
+Tests: `test_graph_hitl.py` with `InMemorySaver` and fakes: zero-exception path; pause; approve; edit; send-back re-runs only chosen claims and keeps other edits; two send-back rounds; an edit from round 1 is still `OVERRIDDEN` after approval in round 2; `hitl_gate` writes nothing. `test_run_manager.py`: invalid decisions rejected before resume; double resume refused; error sets `FAILED`; a new graph on the same saver resumes. One `PostgresSaver` test on the real database that runs the real `create_agent` path with a fake chat model and asserts `source == "LLM"` for every claim (this catches a missing `checkpointer=False`, which `InMemorySaver` hides), removing its rows from the run tables and its checkpoints with `delete_thread(run_id)`.
+
+## Phase 6: Streamlit
+Spec: 5, 6 (run_manager), 9, 11
+
+- Keep `ui/streamlit_app.py` as the shell; add `run_tab.py`, `review_tab.py`, `report_tab.py`. The UI imports `run_manager`, not the agents.
+- Put decision building (`edited_rows`, `claim_numbers`) in a plain function so it can be tested without a browser.
+
+Tests: `test_ui.py` with `AppTest` and a fake `run_manager` for each phase value; decision building; filters keep edits, and switching between two filters with the same row count does not move an edit to another claim; dollar signs escaped; missing report file handled.
+
+Manual check for the user: start a run, refresh during review, edit one claim, send back two, approve, read the report, download all 5 files.
+
+## Phase 7: live run and documentation
+Spec: 13
+
+- **With the user's approval,** run `TPA01/CL100` with Haiku. Record accuracy before edits, fallback count, flagged claims, run time and approximate token cost.
+- If accuracy is below 95%, report the wrong claims and suggest changes to the skill text. Do not tune against ground truth without asking.
+- Update `README.md`; go through every item in spec section 13 and report what passed and what did not.
