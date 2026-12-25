@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reconciliation Report: {{ run.tpa_code }} / {{ run.client_code }}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 2em; color: #1d1d1d; }
+  h1 { font-size: 1.6em; }
+  h2 { font-size: 1.2em; margin-top: 1.6em; border-bottom: 1px solid #ccc; padding-bottom: 0.2em; }
+  table { border-collapse: collapse; margin: 0.6em 0; }
+  th, td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: #f0f2f5; }
+</style>
+</head>
+<body>
+<h1>Reconciliation Report: {{ run.tpa_code }} / {{ run.client_code }}</h1>
+
+<h2>1. Run Scope</h2>
+<table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Run ID</td><td>{{ run.run_id }}</td></tr>
+<tr><td>TPA</td><td>{{ run.tpa_code }}</td></tr>
+<tr><td>Client</td><td>{{ run.client_code }}</td></tr>
+<tr><td>Tolerance</td><td>{{ run.tolerance }}</td></tr>
+<tr><td>Started</td><td>{{ run.started_at }}</td></tr>
+<tr><td>Completed</td><td>{{ run.completed_at }}</td></tr>
+{% for m in models %}
+<tr><td>{{ m.role }} model</td><td>{{ m.text }}</td></tr>
+{% endfor %}
+</table>
+
+<h2>2. Executive Summary</h2>
+<p>{{ narrative.executive_summary }}</p>
+<p>Narrative source: {{ narrative.label }}.</p>
+
+<h2>3. Key Performance Indicators</h2>
+<table>
+<tr><th>Indicator</th><th>Value</th></tr>
+{% for k in kpis %}
+<tr><td>{{ k.label }}</td><td>{{ k.value }}</td></tr>
+{% endfor %}
+</table>
+
+<h2>4. Root-Cause Breakdown</h2>
+{% if breakdown %}
+<table>
+<tr><th>Error type</th><th>Name</th><th>Claims</th><th>% of exceptions</th><th>Absolute variance</th><th>Severity</th></tr>
+{% for b in breakdown %}
+<tr><td>{{ b.error_type }}</td><td>{{ b.name }}</td><td>{{ b.claims }}</td><td>{{ b.pct }}</td><td>{{ b.abs_variance }}</td><td>{{ b.severity }}</td></tr>
+{% endfor %}
+</table>
+{% else %}
+<p>None</p>
+{% endif %}
+
+<h2>5. Exception Details</h2>
+{% if exceptions %}
+<table>
+<tr><th>Claim</th><th>Variance</th><th>Error type</th><th>Remark</th></tr>
+{% for e in exceptions %}
+<tr><td>{{ e.claim_number }}</td><td>{{ e.variance }}</td><td>{{ e.error_type }}</td><td>{{ e.remark }}</td></tr>
+{% endfor %}
+</table>
+{% else %}
+<p>None</p>
+{% endif %}
+
+<h2>6. Human Review Summary</h2>
+{% if reviews %}
+<table>
+<tr><th>Round</th><th>Action</th><th>Reviewer</th><th>Claims sent back</th><th>Feedback</th></tr>
+{% for r in reviews %}
+<tr><td>{{ r.round }}</td><td>{{ r.action }}</td><td>{{ r.reviewer }}</td><td>{{ r.claims }}</td><td>{{ r.feedback }}</td></tr>
+{% endfor %}
+</table>
+{% else %}
+<p>None</p>
+{% endif %}
+<p>Overrides applied: {{ overrides }}</p>
+
+<h2>7. Remediation Plan</h2>
+{% if remediation %}
+<table>
+<tr><th>Error type</th><th>Action</th></tr>
+{% for r in remediation %}
+<tr><td>{{ r.error_type }}</td><td>{{ r.action }}</td></tr>
+{% endfor %}
+</table>
+{% else %}
+<p>None</p>
+{% endif %}
+
+<h2>8. Run Notes</h2>
+<ul>
+<li>Investigation model: {{ notes.investigation_model }}</li>
+<li>Reporting model: {{ notes.reporting_model }}</li>
+<li>Narrative source: {{ narrative.label }}</li>
+<li>Rule-engine fallback count: {{ notes.fallback_count }}</li>
+{% if notes.errors %}
+<li>Errors:
+<ul>
+{% for err in notes.errors %}
+<li>{{ err }}</li>
+{% endfor %}
+</ul>
+</li>
+{% else %}
+<li>Errors: None</li>
+{% endif %}
+</ul>
+</body>
+</html>

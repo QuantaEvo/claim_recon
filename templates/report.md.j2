@@ -1,0 +1,94 @@
+# Reconciliation Report: {{ run.tpa_code | md }} / {{ run.client_code | md }}
+
+## 1. Run Scope
+
+| Item | Value |
+|---|---|
+| Run ID | {{ run.run_id | md }} |
+| TPA | {{ run.tpa_code | md }} |
+| Client | {{ run.client_code | md }} |
+| Tolerance | {{ run.tolerance | md }} |
+| Started | {{ run.started_at | md }} |
+| Completed | {{ run.completed_at | md }} |
+{% for m in models %}
+| {{ m.role | md }} model | {{ m.text | md }} |
+{% endfor %}
+
+## 2. Executive Summary
+
+{{ narrative.executive_summary }}
+
+Narrative source: {{ narrative.label | md }}.
+
+## 3. Key Performance Indicators
+
+| Indicator | Value |
+|---|---|
+{% for k in kpis %}
+| {{ k.label | md }} | {{ k.value | md }} |
+{% endfor %}
+
+## 4. Root-Cause Breakdown
+
+{% if breakdown %}
+| Error type | Name | Claims | % of exceptions | Absolute variance | Severity |
+|---|---|---|---|---|---|
+{% for b in breakdown %}
+| {{ b.error_type | md }} | {{ b.name | md }} | {{ b.claims | md }} | {{ b.pct | md }} | {{ b.abs_variance | md }} | {{ b.severity | md }} |
+{% endfor %}
+{% else %}
+None
+{% endif %}
+
+## 5. Exception Details
+
+{% if exceptions %}
+| Claim | Variance | Error type | Remark |
+|---|---|---|---|
+{% for e in exceptions %}
+| {{ e.claim_number | md }} | {{ e.variance | md }} | {{ e.error_type | md }} | {{ e.remark | md }} |
+{% endfor %}
+{% else %}
+None
+{% endif %}
+
+## 6. Human Review Summary
+
+{% if reviews %}
+| Round | Action | Reviewer | Claims sent back | Feedback |
+|---|---|---|---|---|
+{% for r in reviews %}
+| {{ r.round | md }} | {{ r.action | md }} | {{ r.reviewer | md }} | {{ r.claims | md }} | {{ r.feedback | md }} |
+{% endfor %}
+{% else %}
+None
+{% endif %}
+
+Overrides applied: {{ overrides | md }}
+
+## 7. Remediation Plan
+
+{% if remediation %}
+| Error type | Action |
+|---|---|
+{% for r in remediation %}
+| {{ r.error_type | md }} | {{ r.action | md }} |
+{% endfor %}
+{% else %}
+None
+{% endif %}
+
+## 8. Run Notes
+
+- Investigation model: {{ notes.investigation_model | md }}
+- Reporting model: {{ notes.reporting_model | md }}
+- Narrative source: {{ narrative.label | md }}
+- Rule-engine fallback count: {{ notes.fallback_count | md }}
+{% if notes.errors %}
+- Errors:
+{% for err in notes.errors %}
+  - {{ err | md }}
+{% endfor %}
+{% else %}
+- Errors: None
+{% endif %}

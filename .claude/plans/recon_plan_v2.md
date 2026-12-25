@@ -11,7 +11,8 @@ Spec: `.claude/specs/recon_spec_v2.md` (section numbers below refer to it). This
   - Notes (2026-12-25): pytest 43 passed after `sql/06_hitl_migration.sql` was run in pgAdmin. Added `pytest.ini` (testpaths = tests) so pytest does not collect from `venv/`. Logging setup has no test; smoke-checked only.
 - [x] Phase 3: reconciliation, evidence queries, rule engine (no LLM)
   - Notes (2026-12-25): pytest 94 passed. TPA01/CL100 = 353 claims, 43 exceptions. All 120 planted exceptions match ground truth; all six scopes match status and variance. Decisions: the reconciliation query raises `run_readonly_query`'s row cap to 10000 (only that query; the 100-row cap stays for the tools); reconciliation_result.csv carries the rule-engine error_type and remark for exceptions until review rewrites it; `agents/__init__.py` and `tools/__init__.py` added.
-- [ ] Phase 4: Investigation and Reporting Agents
+- [x] Phase 4: Investigation and Reporting Agents
+  - Notes (2026-12-25): pytest 135 passed (94 earlier + 41 new: `test_investigation_agent.py` 23, `test_reporting_agent.py` 18 including a 2-way parametrized test). No paid calls. `scripts/live_smoke_test.py` run once with approval on 2026-12-25 with Haiku 5.5: 7 of 7 claims matched ground truth, 0 fallbacks, latency 3.2 to 7.3 s per claim. ERR_UNCLASSIFIED is not in the sample (no ground-truth claim has it). Differences from spec: `investigate_all` also takes keyword-only `feedback`, `previous`, `run_id` (for Phase 5 re-investigation and logs); timeout is the constant `AGENT_TIMEOUT_SECONDS = 120`; `build_report` returns text and `write_report_files` writes the 3 report files, while the CSVs and `report_paths` are Phase 5's job; the fallback `state["errors"]` append (spec 8.4) is left to the Phase 5 investigate node; `run_metadata.metrics` also has `net_variance`.
 - [ ] Phase 5: graph, human review, run manager
 - [ ] Phase 6: Streamlit
 - [ ] Phase 7: live run and documentation
